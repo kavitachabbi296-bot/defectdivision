@@ -1,0 +1,266 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private inspector profile metadata stored per authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Inspector display name."
+        },
+        "department": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Quality assurance department."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["uid", "displayName", "department", "createdAt", "updatedAt"]
+    },
+    "GameRun": {
+      "title": "GameRun",
+      "description": "Completed Defect Hunter 3D quality shift session record.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the player."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Total shift score."
+        },
+        "accuracy": {
+          "type": "number",
+          "description": "Percentage accuracy from 0 to 100."
+        },
+        "maxCombo": {
+          "type": "integer",
+          "description": "Highest consecutive streak achieved."
+        },
+        "defectsCaught": {
+          "type": "integer",
+          "description": "Total defective assemblies tagged."
+        },
+        "waveReached": {
+          "type": "integer",
+          "description": "Highest conveyor wave completed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "score",
+        "accuracy",
+        "maxCombo",
+        "defectsCaught",
+        "waveReached",
+        "createdAt"
+      ]
+    },
+    "BatchSummary": {
+      "title": "BatchSummary",
+      "description": "Immutable summary record of a completed batch inspection run.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the inspector."
+        },
+        "batchCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Human-readable batch identifier (e.g. DV-BATCH-2026-1042)."
+        },
+        "productName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Target product name."
+        },
+        "productSku": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Target SKU or model identifier."
+        },
+        "totalItems": {
+          "type": "integer",
+          "description": "Total test units processed in the batch."
+        },
+        "passCount": {
+          "type": "integer",
+          "description": "Units receiving PASS verdict."
+        },
+        "manualReviewCount": {
+          "type": "integer",
+          "description": "Units flagged for MANUAL REVIEW."
+        },
+        "failCount": {
+          "type": "integer",
+          "description": "Units receiving FAIL verdict."
+        },
+        "avgDifference": {
+          "type": "number",
+          "description": "Mean visual delta percentage across batch units."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "batchCode",
+        "productName",
+        "productSku",
+        "totalItems",
+        "passCount",
+        "manualReviewCount",
+        "failCount",
+        "avgDifference",
+        "createdAt"
+      ]
+    },
+    "DetectedProduct": {
+      "title": "DetectedProduct",
+      "description": "Stored product profile detected during image or video quality inspection.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the inspector."
+        },
+        "productName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Detected product name."
+        },
+        "productSku": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Resolved SKU or model code."
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Product line category."
+        },
+        "lastSource": {
+          "type": "string",
+          "enum": ["image_single", "image_batch", "video_upload", "live_camera"],
+          "description": "Most recent inspection mode that detected this product."
+        },
+        "lastVerdict": {
+          "type": "string",
+          "enum": ["pass", "fail", "manual_review", "conditional", "pending"],
+          "description": "Latest quality disposition."
+        },
+        "lastDefectCount": {
+          "type": "integer",
+          "description": "Defect count on latest inspection."
+        },
+        "inspectionCount": {
+          "type": "integer",
+          "description": "Total inspections recorded for this product."
+        },
+        "passCount": {
+          "type": "integer",
+          "description": "Total PASS inspections."
+        },
+        "failCount": {
+          "type": "integer",
+          "description": "Total FAIL/REJECT inspections."
+        },
+        "lastExpiryStatus": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Latest OCR expiry validation status."
+        },
+        "lastInspectedAt": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 40,
+          "description": "ISO timestamp of latest inspection."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "productName",
+        "productSku",
+        "category",
+        "lastSource",
+        "lastVerdict",
+        "lastDefectCount",
+        "inspectionCount",
+        "passCount",
+        "failCount",
+        "lastExpiryStatus",
+        "lastInspectedAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-private inspector profile document."
+    },
+    "/users/{userId}/gameRuns/{runId}": {
+      "schema": { "$ref": "#/entities/GameRun" },
+      "description": "Immutable owner-private Defect Hunter 3D shift score records."
+    },
+    "/users/{userId}/batchSummaries/{batchId}": {
+      "schema": { "$ref": "#/entities/BatchSummary" },
+      "description": "Immutable owner-private batch inspection run summaries."
+    },
+    "/users/{userId}/detectedProducts/{productId}": {
+      "schema": { "$ref": "#/entities/DetectedProduct" },
+      "description": "Owner-private detected products stored from image and video inspections."
+    }
+  }
+}
+

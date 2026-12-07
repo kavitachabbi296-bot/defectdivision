@@ -1,0 +1,208 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Hardened Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // Pillar 2: Entity Validation Blueprints (Synchronized with firebase-blueprint.json)
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'department', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'department', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGameRun(data) {
+      return data.keys().hasAll([
+          'ownerId', 'score', 'accuracy', 'maxCombo', 'defectsCaught', 'waveReached', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'score', 'accuracy', 'maxCombo', 'defectsCaught', 'waveReached', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.score is int && data.score >= 0 && data.score <= 10000000
+        && data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100
+        && data.maxCombo is int && data.maxCombo >= 0 && data.maxCombo <= 10000
+        && data.defectsCaught is int && data.defectsCaught >= 0 && data.defectsCaught <= 10000
+        && data.waveReached is int && data.waveReached >= 1 && data.waveReached <= 1000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidBatchSummary(data) {
+      return data.keys().hasAll([
+          'ownerId', 'batchCode', 'productName', 'productSku', 'totalItems',
+          'passCount', 'manualReviewCount', 'failCount', 'avgDifference', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'batchCode', 'productName', 'productSku', 'totalItems',
+          'passCount', 'manualReviewCount', 'failCount', 'avgDifference', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.batchCode is string && data.batchCode.size() >= 1 && data.batchCode.size() <= 40
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 120
+        && data.productSku is string && data.productSku.size() >= 1 && data.productSku.size() <= 60
+        && data.totalItems is int && data.totalItems >= 1 && data.totalItems <= 1000
+        && data.passCount is int && data.passCount >= 0 && data.passCount <= 1000
+        && data.manualReviewCount is int && data.manualReviewCount >= 0 && data.manualReviewCount <= 1000
+        && data.failCount is int && data.failCount >= 0 && data.failCount <= 1000
+        && data.avgDifference is number && data.avgDifference >= 0 && data.avgDifference <= 100
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDetectedProduct(data) {
+      return data.keys().hasAll([
+          'ownerId', 'productName', 'productSku', 'category', 'lastSource',
+          'lastVerdict', 'lastDefectCount', 'inspectionCount', 'passCount',
+          'failCount', 'lastExpiryStatus', 'lastInspectedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'productName', 'productSku', 'category', 'lastSource',
+          'lastVerdict', 'lastDefectCount', 'inspectionCount', 'passCount',
+          'failCount', 'lastExpiryStatus', 'lastInspectedAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 120
+        && data.productSku is string && data.productSku.size() >= 1 && data.productSku.size() <= 60
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && data.lastSource is string && data.lastSource in ['image_single', 'image_batch', 'video_upload', 'live_camera']
+        && data.lastVerdict is string && data.lastVerdict in ['pass', 'fail', 'manual_review', 'conditional', 'pending']
+        && data.lastDefectCount is int && data.lastDefectCount >= 0 && data.lastDefectCount <= 1000
+        && data.inspectionCount is int && data.inspectionCount >= 1 && data.inspectionCount <= 100000
+        && data.passCount is int && data.passCount >= 0 && data.passCount <= 100000
+        && data.failCount is int && data.failCount >= 0 && data.failCount <= 100000
+        && data.lastExpiryStatus is string && data.lastExpiryStatus.size() <= 40
+        && data.lastInspectedAt is string && data.lastInspectedAt.size() >= 1 && data.lastInspectedAt.size() <= 40
+        && data.updatedAt is timestamp;
+    }
+
+    // Collection 1: /users/{userId}
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && isOwner(userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'department', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(userId) && isOwner(userId);
+
+      // Collection 2: /users/{userId}/gameRuns/{runId} (Immutable terminal shift records)
+      match /gameRuns/{runId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(runId) && isOwner(userId);
+        allow list: if isSignedIn() && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(runId)
+          && isOwner(userId)
+          && isValidGameRun(incoming())
+          && incoming().createdAt == request.time
+          && parentUserExists(userId);
+        allow update: if false;
+        allow delete: if isVerified()
+          && isValidId(userId)
+          && isValidId(runId)
+          && isOwner(userId)
+          && parentUserExists(userId);
+      }
+
+      // Collection 3: /users/{userId}/batchSummaries/{batchId} (Immutable batch run summaries)
+      match /batchSummaries/{batchId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(batchId) && isOwner(userId);
+        allow list: if isSignedIn() && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(batchId)
+          && isOwner(userId)
+          && isValidBatchSummary(incoming())
+          && incoming().createdAt == request.time
+          && parentUserExists(userId);
+        allow update: if false;
+        allow delete: if isVerified()
+          && isValidId(userId)
+          && isValidId(batchId)
+          && isOwner(userId)
+          && parentUserExists(userId);
+      }
+
+      // Collection 4: /users/{userId}/detectedProducts/{productId} (Detected products from image & video inspections)
+      match /detectedProducts/{productId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(productId) && isOwner(userId);
+        allow list: if isSignedIn() && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(productId)
+          && isOwner(userId)
+          && isValidDetectedProduct(incoming())
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidId(productId)
+          && isOwner(userId)
+          && isValidDetectedProduct(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'productName', 'productSku', 'category', 'lastSource', 'lastVerdict',
+            'lastDefectCount', 'inspectionCount', 'passCount', 'failCount',
+            'lastExpiryStatus', 'lastInspectedAt', 'updatedAt'
+          ])
+          && parentUserExists(userId);
+        allow delete: if isVerified()
+          && isValidId(userId)
+          && isValidId(productId)
+          && isOwner(userId)
+          && parentUserExists(userId);
+      }
+    }
+  }
+}
+
